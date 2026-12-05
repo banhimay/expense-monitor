@@ -376,7 +376,7 @@ if h2.button("🔒 Logout", key="logout_btn", width="stretch"):
 if not df.empty:
     h2.markdown(f"<div style='text-align:center;font-size:.8rem;opacity:.75;margin-top:2px'>Updated up to "
                 f"<b>{df.d.max():%d %b %Y}</b></div>", unsafe_allow_html=True)
-PAGES = ["➕ Add", "📒 Day book", "📊 Reports", "📄 Word file", "💰 Assets", "⚙️ Settings"]
+PAGES = ["➕ Add", "📒 Day book", "📊 Reports", "📄 Word file", "💰 Assets", "🎯 Goals", "⚙️ Settings"]
 page = st.pills("Menu", PAGES, selection_mode="single", key="nav", default=PAGES[0], label_visibility="collapsed") or PAGES[0]
 
 
@@ -607,6 +607,11 @@ elif page == "📄 Word file":
 elif page == "💰 Assets":
     import assets_page
     assets_page.render(run, inr, kpis, mlabel, IS_MOBILE)
+
+# ---- GOALS ----
+elif page == "🎯 Goals":
+    import goals_page
+    goals_page.render(run, inr, kpis, IS_MOBILE)
 
 # ---- SETTINGS ----
 elif page == "⚙️ Settings":
