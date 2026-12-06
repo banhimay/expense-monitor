@@ -42,6 +42,7 @@ SEED = {
         {"letter": "G", "name": "Family tour every year", "kind": "goal", "year": 2027, "pv": 150000, "infl": 8.0,
          "inv": [{"name": "Equity investment", "rate": 20, "pv": 200000}]},
         {"letter": "H", "name": "Get rid of home loan by 2030", "kind": "goal", "year": 2030, "pv": 2200000, "infl": 8.5,
+         "pv_link": "cat:loan",
          "inv": [{"name": "Excess pay over EMI", "rate": 0, "pv": 0, "m": 30000},
                  {"name": "Mutual fund", "rate": 15, "pv": 500000}]},
     ],
@@ -113,8 +114,10 @@ def evaluate(plan, items, this_year):
             gap, at_ret, first, target = retirement_target(g, n)
             extra = {"gap": gap, "at_ret": at_ret, "first": first}
         else:
-            target = g["pv"] * (1 + g["infl"] / 100) ** n
-            extra = {}
+            lv = link_value(items, g.get("pv_link"))
+            cost = lv if lv is not None else float(g["pv"] or 0)
+            target = cost * (1 + g["infl"] / 100) ** n
+            extra = {"cost": cost, "cost_linked": lv is not None}
         rows = []
         for r in g["inv"]:
             lv = link_value(items, r.get("link"))
@@ -194,7 +197,8 @@ def render(run, inr, kpis, IS_MOBILE):
         summ = []
         for e in res:
             g = e["g"]
-            summ.append({"Goal": f"{g['letter']} · {g['name']}", "Target year": str(g["year"]), "Years left": e["n"],
+            summ.append({"Goal": f"{g['letter']} · {g['name']}" + (" 🔗" if e.get("cost_linked") else ""),
+                         "Target year": str(g["year"]), "Years left": e["n"],
                          "Target (future ₹)": inr(e["target"])[1:],
                          "Set aside today ₹": inr(sum(r["pv_used"] for r in e["rows"] if not r.get("fixed_fv")))[1:],
                          "SIP / month ₹": inr(sum(r.get("m") or 0 for r in e["rows"]))[1:],
@@ -221,7 +225,9 @@ def render(run, inr, kpis, IS_MOBILE):
                         [f"Corpus needed ({g['life']} yrs at {g['roi']}%)", inr(e["target"])]], columns=["", "₹"])
                     st.dataframe(rt, hide_index=True, width="stretch")
                 else:
-                    st.markdown(f"Cost today **{inr(g['pv'])}** · inflation **{g['infl']}%** · target **{g['year']}** "
+                    st.markdown(f"Cost today **{inr(e['cost'])}**"
+                                + (f" 🔗 ({link_label(g['pv_link'])} in 💰 Assets)" if e["cost_linked"] else "")
+                                + f" · {'interest' if g.get('pv_link') == 'cat:loan' else 'inflation'} **{g['infl']}%** · target **{g['year']}** "
                                 f"({e['n']} yrs) → needed **{inr(e['target'])}**")
                 it = pd.DataFrame([{
                     "Investment": r["name"],
@@ -265,14 +271,15 @@ def render(run, inr, kpis, IS_MOBILE):
         others = [g for g in plan["goals"] if g["kind"] != "retirement"]
         st.markdown("**Goals B onwards**")
         gdf = pd.DataFrame([{"Letter": g["letter"], "Goal": g["name"], "Cost today ₹": g["pv"], "Inflation %": g["infl"],
-                             "Target year": g["year"]} for g in others])
+                             "Target year": g["year"], "Cost linked to": g.get("pv_link", "")} for g in others])
+        opts = [""] + ["prefix:GPF"] + [f"cat:{k}" for k, _, _ in ap.CATS] + \
+               sorted({f"item:{i['name']}" for i in items})
         ge = st.data_editor(gdf, hide_index=True, num_rows="dynamic", width="stretch", key="pl_goals",
                             height=(len(gdf) + 2) * 35 + 3,
-                            column_config={"Cost today ₹": st.column_config.NumberColumn(format="%d", step=10000),
+                            column_config={"Cost linked to": st.column_config.SelectboxColumn(
+                                               options=opts, help="Follow a live figure from 💰 Assets, e.g. cat:loan = all loans outstanding"),"Cost today ₹": st.column_config.NumberColumn(format="%d", step=10000),
                                            "Target year": st.column_config.NumberColumn(format="%d", step=1)})
         st.markdown("**Investments for each goal**")
-        opts = [""] + ["prefix:GPF"] + [f"cat:{k}" for k, _, _ in ap.CATS if k != "loan"] + \
-               sorted({f"item:{i['name']}" for i in items if i["cat"] != "loan"})
         letters = ["A"] + [str(x) for x in ge["Letter"].dropna()]
         idf = pd.DataFrame([{"Goal": g["letter"], "Investment": r["name"], "Return %": r.get("rate"),
                              "Value today ₹": r.get("pv"), "Linked asset": r.get("link", ""),
@@ -294,8 +301,11 @@ def render(run, inr, kpis, IS_MOBILE):
             num = lambda v: None if v is None or pd.isna(v) else float(v)
             goals = [{**ret, **nr, "inv": []}]
             for r in ge.dropna(subset=["Letter", "Goal"]).itertuples():
-                goals.append({"letter": str(r.Letter), "name": r.Goal, "kind": "goal", "year": int(r._5 or this_year),
-                              "pv": float(r._3 or 0), "infl": float(r._4 or 0), "inv": []})
+                g = {"letter": str(r.Letter), "name": r.Goal, "kind": "goal", "year": int(r._5 or this_year),
+                     "pv": float(r._3 or 0), "infl": float(r._4 or 0), "inv": []}
+                if isinstance(r._6, str) and r._6:
+                    g["pv_link"] = r._6
+                goals.append(g)
             by = {g["letter"]: g for g in goals}
             for r in ie.dropna(subset=["Goal", "Investment"]).itertuples():
                 if r.Goal not in by:
