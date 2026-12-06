@@ -299,6 +299,10 @@ def build_full_backup(run, df, cats, mlabel):
             if k == "budgets":
                 pd.DataFrame([{"Head": LAB.get(h, h), "Budget": b} for h, b in v["heads"].items()] +
                              [{"Head": "Living spend cap", "Budget": v.get("living_cap")}]).to_excel(xw, sheet_name="Budgets", index=False)
+            elif k == "planner":
+                pd.DataFrame([{"Goal": f"{g['letter']} · {g['name']}", "Investment": r["name"], **{x: y for x, y in r.items() if x != "name"}}
+                              for g in v["goals"] for r in g["inv"]]).to_excel(xw, sheet_name="Planner investments", index=False)
+                pd.DataFrame([{x: y for x, y in g.items() if x != "inv"} for g in v["goals"]]).to_excel(xw, sheet_name="Planner goals", index=False)
             elif isinstance(v, list) and v:
                 pd.DataFrame(v).to_excel(xw, sheet_name=k.capitalize()[:31], index=False)
     return buf.getvalue()
