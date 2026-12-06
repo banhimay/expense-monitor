@@ -641,7 +641,7 @@ elif page == "💰 Assets":
 # ---- PLANNER ----
 elif page == "📋 Planner":
     import planner_page
-    planner_page.render(run, inr, kpis, IS_MOBILE)
+    planner_page.render(run, inr, kpis, IS_MOBILE, df, CK)
 
 # ---- GOALS ----
 elif page == "🎯 Goals":
