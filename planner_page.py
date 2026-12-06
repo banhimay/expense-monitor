@@ -20,7 +20,7 @@ import assets_page as ap
 import ui
 
 TYPES = {"goal": "Goal", "retirement": "Retirement", "loan": "Loan payoff"}
-DEFAULT_RET = {"cash": 6, "bank": 3, "fd": 7, "demat": 12, "mf": 12, "ins": 6, "nps": 10, "pf": 7.1, "gold": 7, "coop": 7, "apy": 8}
+DEFAULT_RET = {"cash": 6, "bank": 3, "fd": 7, "demat": 15, "mf": 15, "ins": 6, "nps": 10, "pf": 7.1, "gold": 7, "coop": 7, "apy": 8}
 
 SEED = {
     "name": "Banhimay Mandal", "age": 48, "reviewed": "2026-07-01", "avg_months": 3,
@@ -47,11 +47,11 @@ SEED = {
         {"asset": "cat:mf", "goal": "B", "pct": None, "fixed": 1000000, "ret": 15, "note": "SOP1: ₹10 L of the MF portfolio"},
         {"asset": "prefix:GPF", "goal": "B", "pct": 100, "fixed": None, "ret": 7.1, "note": "GPF partial withdrawal"},
         {"asset": "cat:nps", "goal": "C", "pct": 100, "fixed": None, "ret": 10, "note": ""},
-        {"asset": "cat:demat", "goal": "D", "pct": None, "fixed": 500000, "ret": 20, "note": "Equity investment"},
+        {"asset": "cat:demat", "goal": "D", "pct": None, "fixed": 500000, "ret": 15, "note": "Equity investment"},
         {"asset": "item:PPF – SBI", "goal": "E", "pct": 100, "fixed": None, "ret": 7.1, "note": ""},
         {"asset": "cat:gold", "goal": "E", "pct": None, "fixed": 1500000, "ret": 6, "note": "Jewellery"},
         {"asset": "cat:gold", "goal": "F", "pct": None, "fixed": 1000000, "ret": 6, "note": "Jewellery"},
-        {"asset": "cat:demat", "goal": "G", "pct": None, "fixed": 200000, "ret": 20, "note": "Equity investment"},
+        {"asset": "cat:demat", "goal": "G", "pct": None, "fixed": 200000, "ret": 15, "note": "Equity investment"},
         {"asset": "cat:mf", "goal": "H", "pct": None, "fixed": 500000, "ret": 15, "note": "Mutual fund kept for loan closure"},
     ],
 }
@@ -190,7 +190,7 @@ def evaluate(plan, items, df, today):
             e.update(cost=bal, target=left, have=have, diff=have - left, free=add_months(today, free) if free else None)
         else:
             have = sum(t["value"] * (1 + nz(t["ret"]) / 100) ** n for t in gt)
-            have += stream_fv(monthly, 0, nz(g.get("sip_ret"), 12), nz(g.get("step")), n)
+            have += stream_fv(monthly, 0, nz(g.get("sip_ret"), 15), nz(g.get("step")), n)
             have += stream_fv(0, nz(g.get("yearly")), nz(g.get("yearly_ret"), 7.1), 0, n)
             ly = int(nz(g.get("lump_year"), g["year"]))
             have += lump * (1 + nz(g.get("lump_ret")) / 100) ** max(0, int(g["year"]) - ly) if ly <= int(g["year"]) else 0
@@ -265,19 +265,19 @@ def render(run, inr, kpis, IS_MOBILE, df=None, CK=None):
                     result += f" · {ui.short(e['have'])} spare"
             else:
                 result = ("✅ Excess " if e["diff"] >= 0 else "🔻 Short ") + r0(abs(e["diff"]))
-            rows.append({"Letter": g["letter"], "Goal": g["name"], "Result": result,
+            rows.append({"id": g["letter"], "SL": len(rows) + 1, "Goal": g["name"],
+                         "Cost today ₹": nz(g["cost"]) if g["type"] == "goal" else None, "Result": result,
                          "Target ₹": r0(e["target"]),
                          "Will have ₹": r0(e["have"]), "Set aside today ₹": r0(e["aside"]),
                          "Monthly used ₹": r0(e["monthly"]), "From": (f"loan now {ui.short(e['cost'])} · " if g["type"] == "loan" else "") + e["src"] + (" + extra" if nz(g.get("extra")) else ""),
                          "Type": TYPES[g["type"]], "Target year": int(g["year"]),
-                         "Cost today ₹": nz(g["cost"]) if g["type"] == "goal" else None,
                          "Inflation / interest %": g["infl"],
                          "Monthly ₹ (type)": g.get("monthly")})
         tbl = pd.DataFrame(rows)
-        calc = ["Monthly used ₹", "From", "Set aside today ₹", "Target ₹", "Will have ₹", "Result"]
+        calc = ["SL", "Monthly used ₹", "From", "Set aside today ₹", "Target ₹", "Will have ₹", "Result"]
         ed = st.data_editor(tbl, hide_index=True, num_rows="dynamic", width="stretch", key="p2_main", disabled=calc,
                             height=(len(tbl) + 2) * 35 + 3,
-                            column_config={"Letter": st.column_config.TextColumn(width="small", required=True, pinned=True),
+                            column_config={"id": None, "SL": st.column_config.NumberColumn(width="small", pinned=True, format="%d"),
                                            "Goal": st.column_config.TextColumn(width="medium", required=True, pinned=True),
                                            "Result": st.column_config.TextColumn(width="large"),
                                            "Type": st.column_config.SelectboxColumn(options=list(TYPES.values()), required=True),
@@ -295,16 +295,16 @@ def render(run, inr, kpis, IS_MOBILE, df=None, CK=None):
         with st.expander("Goal settings — automatic monthly amount, yearly deposits, lump sums, returns"):
             st.caption("Keywords: expense notes to average (comma-separated, e.g. ‘HBL repay, HBL EMI’). Extra: added every month "
                        "(e.g. a salary deduction not logged as an expense). Lump sum: money arriving in a year (e.g. gratuity).")
-            sdf = pd.DataFrame([{"Letter": g["letter"], "Expense keywords": g.get("kw", ""), "Extra monthly ₹": g.get("extra"),
-                                 "SIP return %": g.get("sip_ret", 12), "Step-up %": g.get("step", 0),
+            sdf = pd.DataFrame([{"Letter": g["letter"], "SL": k + 1, "Goal": g["name"], "Expense keywords": g.get("kw", ""), "Extra monthly ₹": g.get("extra"),
+                                 "SIP return %": g.get("sip_ret", 15), "Step-up %": g.get("step", 0),
                                  "Yearly deposit ₹": g.get("yearly"), "Yearly return %": g.get("yearly_ret", 7.1),
                                  "Lump sum ₹": g.get("lump"), "Lump-sum year": g.get("lump_year"),
                                  "Loan balance from": g.get("loan_link", "") if g["type"] == "loan" else "",
-                                 "Note": g.get("note", "")} for g in plan["goals"]])
+                                 "Note": g.get("note", "")} for k, g in enumerate(plan["goals"])])
             loan_opts = ["", "cat:loan"] + sorted({f"item:{i['name']}" for i in items if i["cat"] == "loan"})
-            se = st.data_editor(sdf, hide_index=True, width="stretch", key="p2_set", disabled=["Letter"],
+            se = st.data_editor(sdf, hide_index=True, width="stretch", key="p2_set", disabled=["SL", "Goal"],
                                 height=(len(sdf) + 1) * 35 + 3,
-                                column_config={"Extra monthly ₹": st.column_config.NumberColumn(format="%d"),
+                                column_config={"Letter": None, "Extra monthly ₹": st.column_config.NumberColumn(format="%d"),
                                                "Yearly deposit ₹": st.column_config.NumberColumn(format="%d"),
                                                "Lump sum ₹": st.column_config.NumberColumn(format="%d"),
                                                "Lump-sum year": st.column_config.NumberColumn(format="%d"),
@@ -324,10 +324,12 @@ def render(run, inr, kpis, IS_MOBILE, df=None, CK=None):
         if b1.button("💾 Save goals", type="primary", key="p2_save"):
             inv_t = {v: k for k, v in TYPES.items()}
             old = {g["letter"]: g for g in plan["goals"]}
-            sset = {r.Letter: r for r in se.itertuples()}
+            sset = {r["Letter"]: r for r in se.to_dict("records")}
             goals = []
-            for r in ed.dropna(subset=["Letter", "Goal"]).to_dict("records"):
-                L = str(r["Letter"]).strip().upper()
+            used = {str(x) for x in ed["id"].dropna()}
+            spare = [c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if c not in used]
+            for r in ed.dropna(subset=["Goal"]).to_dict("records"):
+                L = str(r["id"]) if isinstance(r.get("id"), str) and r["id"] else spare.pop(0)
                 mt = r["Monthly ₹ (type)"]
                 g = {**old.get(L, {}), "letter": L, "name": r["Goal"], "type": inv_t.get(r["Type"], "goal"),
                      "year": int(nz(r["Target year"], today.year)), "cost": nz(r["Cost today ₹"]),
@@ -335,11 +337,14 @@ def render(run, inr, kpis, IS_MOBILE, df=None, CK=None):
                      "monthly": None if mt is None or pd.isna(mt) else float(mt)}
                 s = sset.get(L)
                 if s is not None:
-                    g.update({"kw": s._2 or "", "extra": nz(s._3), "sip_ret": nz(s._4, 12), "step": nz(s._5),
-                              "yearly": nz(s._6), "yearly_ret": nz(s._7, 7.1), "lump": nz(s._8),
-                              "lump_year": int(s._9) if not pd.isna(s._9) else None, "note": s.Note or ""})
+                    ly = s["Lump-sum year"]
+                    g.update({"kw": s["Expense keywords"] or "", "extra": nz(s["Extra monthly ₹"]),
+                              "sip_ret": nz(s["SIP return %"], 15), "step": nz(s["Step-up %"]),
+                              "yearly": nz(s["Yearly deposit ₹"]), "yearly_ret": nz(s["Yearly return %"], 7.1),
+                              "lump": nz(s["Lump sum ₹"]), "lump_year": None if ly is None or pd.isna(ly) else int(ly),
+                              "note": s["Note"] or ""})
                     if g["type"] == "loan":
-                        g["loan_link"] = s._10 or "cat:loan"
+                        g["loan_link"] = s["Loan balance from"] or "cat:loan"
                 goals.append(g)
             plan.update(goals=goals, avg_months=avg_m, income={"monthly": int(inc_m), "yearly": int(inc_y)},
                         retirement={"exp": int(r_exp), "pension": int(r_pen), "roi": float(r_roi), "life": int(r_life)})
@@ -354,7 +359,7 @@ def render(run, inr, kpis, IS_MOBILE, df=None, CK=None):
     with t2:
         for e in res:
             g = e["g"]
-            head = f"{g['letter']} · {g['name']}"
+            head = f"{res.index(e) + 1} · {g['name']}"
             with st.expander(head, expanded=False):
                 if g["type"] == "loan":
                     st.markdown(f"Loans outstanding now **{inr(e['cost'])}** ({sel_label(g.get('loan_link'))}) at **{g['infl']}%**. "
@@ -375,8 +380,8 @@ def render(run, inr, kpis, IS_MOBILE, df=None, CK=None):
                           "Then ₹": r0(t["value"] * (1 + nz(t["ret"]) / 100) ** e["n"])} for t in e["tags"]]
                 if g["type"] != "loan" and e["monthly"]:
                     parts.append({"Source": f"💸 {inr(e['monthly'])} a month ({e['src']})", "Today ₹": "–",
-                                  "Return %": f"{nz(g.get('sip_ret'), 12):g}",
-                                  "Then ₹": r0(stream_fv(e['monthly'], 0, nz(g.get('sip_ret'), 12), nz(g.get('step')), e['n']))})
+                                  "Return %": f"{nz(g.get('sip_ret'), 15):g}",
+                                  "Then ₹": r0(stream_fv(e['monthly'], 0, nz(g.get('sip_ret'), 15), nz(g.get('step')), e['n']))})
                 if nz(g.get("yearly")):
                     parts.append({"Source": f"📅 {inr(nz(g['yearly']))} a year", "Today ₹": "–", "Return %": f"{nz(g.get('yearly_ret'), 7.1):g}",
                                   "Then ₹": r0(stream_fv(0, nz(g['yearly']), nz(g.get('yearly_ret'), 7.1), 0, e['n']))})
@@ -394,15 +399,17 @@ def render(run, inr, kpis, IS_MOBILE, df=None, CK=None):
         st.caption("Tag what you hold to a goal: a whole item, a % of it, or a fixed ₹ part. Values follow the latest month in "
                    "💰 Assets. A fixed part can't be more than what's left of that asset after the rows above it.")
         letters = [g["letter"] for g in plan["goals"]]
+        gname = {g["letter"]: f"{k + 1} · {g['name']}" for k, g in enumerate(plan["goals"])}
+        gback = {v: k for k, v in gname.items()}
         opts = ["prefix:GPF"] + [f"cat:{k}" for k, _, _ in ap.CATS if k != "loan"] + \
                sorted({f"item:{i['name']}" for i in items if i["cat"] != "loan"})
         tv = {id(t): t for t in tags}
-        tdf = pd.DataFrame([{"Asset": t["asset"], "Goal": t["goal"], "Share %": t.get("pct"), "Fixed ₹": t.get("fixed"),
+        tdf = pd.DataFrame([{"Asset": t["asset"], "Goal": gname.get(t["goal"], t["goal"]), "Share %": t.get("pct"), "Fixed ₹": t.get("fixed"),
                              "Return %": t.get("ret"), "Note": t.get("note", ""), "Value now ₹": r0(t["value"])} for t in tags])
         te = st.data_editor(tdf, hide_index=True, num_rows="dynamic", width="stretch", key="p2_tags", disabled=["Value now ₹"],
                             height=(len(tdf) + 2) * 35 + 3,
                             column_config={"Asset": st.column_config.SelectboxColumn(options=opts, required=True, width="medium"),
-                                           "Goal": st.column_config.SelectboxColumn(options=letters, required=True, width="small"),
+                                           "Goal": st.column_config.SelectboxColumn(options=list(gname.values()), required=True, width="medium"),
                                            "Share %": st.column_config.NumberColumn(min_value=0, max_value=100, help="Use either Share % or Fixed ₹"),
                                            "Fixed ₹": st.column_config.NumberColumn(format="%d", step=10000),
                                            "Return %": st.column_config.NumberColumn(step=0.5)})
@@ -410,7 +417,7 @@ def render(run, inr, kpis, IS_MOBILE, df=None, CK=None):
             new = []
             for r in te.dropna(subset=["Asset", "Goal"]).itertuples():
                 cat = r.Asset.partition(":")[2] if r.Asset.startswith("cat:") else None
-                new.append({"asset": r.Asset, "goal": r.Goal, "pct": None if pd.isna(r._3) else float(r._3),
+                new.append({"asset": r.Asset, "goal": gback.get(r.Goal, r.Goal), "pct": None if pd.isna(r._3) else float(r._3),
                             "fixed": None if pd.isna(r._4) else float(r._4),
                             "ret": nz(r._5, DEFAULT_RET.get(cat, 8)), "note": r.Note if isinstance(r.Note, str) else ""})
             plan["tags"] = new
