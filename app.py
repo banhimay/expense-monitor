@@ -366,7 +366,7 @@ if h2.button("🔒 Logout", key="logout_btn", width="stretch"):
 if not df.empty:
     h2.markdown(f"<div style='text-align:center;font-size:.8rem;opacity:.75;margin-top:2px'>Updated up to "
                 f"<b>{df.d.max():%d %b %Y}</b></div>", unsafe_allow_html=True)
-PAGES = ["🏠 Home", "➕ Add", "📒 Day book", "📊 Reports", "📄 Word file", "💰 Assets", "🎯 Goals", "⚙️ Settings"]
+PAGES = ["🏠 Home", "➕ Add", "📒 Day book", "📊 Reports", "📄 Word file", "💰 Assets", "🎯 Goals", "📋 Planner", "⚙️ Settings"]
 if "nav" in st.session_state and not st.session_state["nav"]:     # tapping the open page again keeps it open
     st.session_state["nav"] = st.session_state.get("last_page", PAGES[0])
 page = st.pills("Menu", PAGES, selection_mode="single", key="nav", default=PAGES[0], label_visibility="collapsed") or PAGES[0]
@@ -637,6 +637,11 @@ elif page == "📄 Word file":
 elif page == "💰 Assets":
     import assets_page
     assets_page.render(run, inr, kpis, mlabel, IS_MOBILE)
+
+# ---- PLANNER ----
+elif page == "📋 Planner":
+    import planner_page
+    planner_page.render(run, inr, kpis, IS_MOBILE)
 
 # ---- GOALS ----
 elif page == "🎯 Goals":
