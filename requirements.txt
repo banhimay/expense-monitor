@@ -3,3 +3,4 @@ pandas
 openpyxl
 python-docx
 psycopg2-binary
+pypdf
